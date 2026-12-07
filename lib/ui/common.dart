@@ -24,6 +24,11 @@ ThemeData appTheme() {
   );
 }
 
+/// Joins short facts with " · ". A line only wraps between facts, so
+/// "GST 18%" never splits over two lines.
+String joinDetails(Iterable<String> parts) =>
+    parts.where((p) => p.isNotEmpty).map((p) => p.replaceAll(' ', ' ')).join(' · ');
+
 /// Shows a short message at the bottom of the screen, replacing any other.
 void showSnack(BuildContext context, String message, {SnackBarAction? action, Duration? duration}) =>
     snackOn(ScaffoldMessenger.of(context), message, action: action, duration: duration);

@@ -359,14 +359,14 @@ class _CustomerPopupState extends State<CustomerPopup> {
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
-                    maxLength: 80,
+                    inputFormatters: [LengthLimitingTextInputFormatter(80)],
                     decoration: InputDecoration(
                       labelText: 'Name *',
                       hintText: 'e.g. M/s Greenenviro Biosciences',
                       errorText: _errors['name'],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                   TextField(
                     controller: _address,
                     textCapitalization: TextCapitalization.sentences,
@@ -392,7 +392,7 @@ class _CustomerPopupState extends State<CustomerPopup> {
                     ],
                     decoration: InputDecoration(
                       labelText: 'GSTIN (optional)',
-                      hintText: '29AEDPB9029H1ZI',
+                      hintText: 'e.g. 27ABCDE1234F1Z0',
                       helperText: state,
                       errorText: _errors['gstin'],
                       errorMaxLines: 2,
@@ -403,10 +403,10 @@ class _CustomerPopupState extends State<CustomerPopup> {
                     TextField(
                       controller: _site,
                       textCapitalization: TextCapitalization.words,
-                      maxLength: 60,
+                      inputFormatters: [LengthLimitingTextInputFormatter(60)],
                       decoration: const InputDecoration(labelText: 'Site / Location', hintText: 'e.g. TCS-Dighi, Pune'),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 16),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

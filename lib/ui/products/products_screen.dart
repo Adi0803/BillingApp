@@ -107,11 +107,11 @@ class ProductTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = product;
-    final details = [
+    final details = joinDetails([
       '${formatPaise(p.ratePaise, symbol: true)} per ${p.unitLabel}',
       if (p.hsn.isNotEmpty) 'HSN ${p.hsn}',
       'GST ${formatRate(p.gstBp)}%',
-    ].join(' · ');
+    ]);
     return ListTile(
       onTap: onTap,
       leading: CodeBadge(p.code),

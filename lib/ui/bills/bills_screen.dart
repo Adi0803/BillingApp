@@ -171,11 +171,11 @@ class BillRow extends StatelessWidget {
         ],
       ),
       subtitle: Text(
-        [
+        joinDetails([
           if (showCustomer) bill.invoiceNo,
           friendlyDate(bill.invoiceDate),
           items,
-        ].join(' · '),
+        ]),
         style: muted,
       ),
     );
@@ -194,12 +194,11 @@ class CustomerRow extends StatelessWidget {
     final c = summary.customer;
     final now = DateTime.now();
     final last = summary.lastBillDate;
-    final history = summary.billCount == 0
-        ? 'no bills yet'
-        : [
-            summary.billCount == 1 ? '1 bill' : '${summary.billCount} bills',
-            if (last != null) 'last ${friendlyDate(last, withYear: last.year != now.year)}',
-          ].join(' · ');
+    final history = [
+      if (summary.billCount == 0) 'no bills yet',
+      if (summary.billCount > 0) summary.billCount == 1 ? '1 bill' : '${summary.billCount} bills',
+      if (summary.billCount > 0 && last != null) 'last ${friendlyDate(last, withYear: last.year != now.year)}',
+    ];
     return ListTile(
       onTap: () => Navigator.push(
         context,
@@ -227,7 +226,7 @@ class CustomerRow extends StatelessWidget {
         ],
       ),
       subtitle: Text(
-        '${c.phone} · $history',
+        joinDetails([c.phone, ...history]),
         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
     );

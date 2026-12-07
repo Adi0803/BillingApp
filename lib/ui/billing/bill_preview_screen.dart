@@ -1,12 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:printing/printing.dart' show Printing, PdfRaster, PdfRasterImage;
+import 'package:printing/printing.dart' show PdfRaster, PdfRasterImage;
 import 'package:provider/provider.dart';
 
 import '../../app_state.dart';
 import '../../data/models.dart';
-import '../../logic/money.dart';
 import '../../pdf/invoice_pdf.dart' show invoiceFileName;
 import '../../services/invoice_files.dart';
 import '../common.dart';
@@ -162,12 +161,14 @@ class _BillScreenState extends State<BillScreen> {
                       children: [
                         _BarButton(icon: Icons.download_outlined, label: 'Save', onPressed: _busy ? null : _save),
                         _BarButton(icon: Icons.print_outlined, label: 'Print', onPressed: _busy ? null : _print),
-                        const Spacer(),
-                        FilledButton.icon(
-                          onPressed: _busy ? null : _share,
-                          icon: const Icon(Icons.share),
-                          label: Text('Share ${formatPaiseShort(bill.totals.grandTotal)}'),
-                          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: _busy ? null : _share,
+                            icon: const Icon(Icons.share),
+                            label: const Text('Share'),
+                            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                          ),
                         ),
                       ],
                     ),
@@ -228,9 +229,11 @@ class _PdfPagesState extends State<_PdfPages> with AutomaticKeepAliveClientMixin
     final physicalWidth = view.physicalSize.width;
     // Sharp at the phone's own resolution, with room to zoom in.
     final dpi = (physicalWidth / 8.27 * 1.6).clamp(110.0, 260.0);
+    final invoices = context.read<InvoiceFiles>();
     try {
       final bytes = await widget.pdf;
-      await for (final page in Printing.raster(bytes, dpi: dpi)) {
+      final pages = invoices.rasterize(bytes, dpi: dpi).timeout(const Duration(seconds: 20));
+      await for (final page in pages) {
         if (!mounted) return;
         setState(() => _pages.add(page));
       }
@@ -244,7 +247,7 @@ class _PdfPagesState extends State<_PdfPages> with AutomaticKeepAliveClientMixin
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
-    if (_error != null && _pages.isEmpty) {
+    if ((_error != null || _done) && _pages.isEmpty) {
       return EmptyState(
         icon: Icons.picture_as_pdf_outlined,
         title: "The preview couldn't be drawn",

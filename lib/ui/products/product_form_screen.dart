@@ -194,7 +194,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   controller: _name,
                   autofocus: _isNew && _code.text.isNotEmpty,
                   textCapitalization: TextCapitalization.words,
-                  maxLength: 80,
+                  inputFormatters: [LengthLimitingTextInputFormatter(80)],
                   decoration: InputDecoration(
                     labelText: 'Name *',
                     hintText: 'e.g. Borewell Drilling 5" Inch',

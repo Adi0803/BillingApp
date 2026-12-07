@@ -143,7 +143,7 @@ class _ItemPopupState extends State<ItemPopup> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+              padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
               child: Row(
                 children: [
                   Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
@@ -236,10 +236,10 @@ class _ItemPopupState extends State<ItemPopup> {
                 leading: CodeBadge(product.code),
                 title: Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(
-                  [
+                  joinDetails([
                     '${formatPaise(product.ratePaise, symbol: true)} per ${product.unitLabel}',
                     if (onBill[product.code] != null) 'on line ${onBill[product.code]! + 1}',
-                  ].join(' · '),
+                  ]),
                 ),
                 onTap: () => _pick(product),
               ),
@@ -275,86 +275,103 @@ class _ItemPopupState extends State<ItemPopup> {
     final qty = _qtyValue;
     final hint = _duplicateHint(item);
     return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-            child: Row(
-              children: [
-                CodeBadge(item.code),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+      // The details scroll on very small screens; the buttons below always
+      // stay in view above the keyboard.
+      Flexible(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                  child: Row(
                     children: [
-                      Text(item.name, style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500)),
-                      Text(
-                        '${formatPaise(item.ratePaise, symbol: true)} per ${item.unitLabel} · GST ${formatRate(item.gstBp)}%',
-                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                      CodeBadge(item.code, width: 72),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                            ),
+                            Text(
+                              joinDetails([
+                                '${formatPaise(item.ratePaise, symbol: true)} per ${item.unitLabel}',
+                                'GST ${formatRate(item.gstBp)}%',
+                              ]),
+                              style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _searching = true;
+                          _search.clear();
+                          _query = '';
+                        }),
+                        child: const Text('Change'),
                       ),
                     ],
                   ),
                 ),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _searching = true;
-                    _search.clear();
-                    _query = '';
-                  }),
-                  child: const Text('Change'),
+              ),
+              if (hint != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 16, color: colors.tertiary),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(hint, style: theme.textTheme.bodySmall?.copyWith(color: colors.tertiary)),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      if (hint != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Row(
-            children: [
-              Icon(Icons.info_outline, size: 16, color: colors.tertiary),
-              const SizedBox(width: 6),
-              Expanded(child: Text(hint, style: theme.textTheme.bodySmall?.copyWith(color: colors.tertiary))),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _qty,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(6),
+                ],
+                style: theme.textTheme.titleLarge,
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: 'Quantity',
+                  suffixText: item.unitSize == 1 ? item.unit : 'units of ${item.unitLabel}',
+                  errorText: _qtyError,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text(
+                  qty == null
+                      ? 'Amount appears as you type'
+                      : '$qty × ${formatPaise(item.ratePaise, symbol: true)} = '
+                          '${formatPaise(item.withQty(qty).amountPaise, symbol: true)}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: qty == null ? colors.onSurfaceVariant : null,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
             ],
           ),
         ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: TextField(
-          controller: _qty,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.done,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(6),
-          ],
-          style: theme.textTheme.titleLarge,
-          onSubmitted: (_) => _submit(),
-          decoration: InputDecoration(
-            labelText: 'Quantity',
-            suffixText: item.unitSize == 1 ? item.unit : 'units of ${item.unitLabel}',
-            errorText: _qtyError,
-          ),
-        ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-        child: Text(
-          qty == null
-              ? 'Amount appears as you type'
-              : '$qty × ${formatPaise(item.ratePaise, symbol: true)} = '
-                  '${formatPaise(item.withQty(qty).amountPaise, symbol: true)}',
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: qty == null ? colors.onSurfaceVariant : null,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: _editing
             ? Row(
                 children: [

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart' show Printing;
+import 'package:printing/printing.dart' show PdfRaster, Printing;
 import 'package:share_plus/share_plus.dart';
 
 import '../data/models.dart';
@@ -68,6 +68,10 @@ class InvoiceFiles {
     );
     return uri != null;
   }
+
+  /// The pages as images, for the preview.
+  Stream<PdfRaster> rasterize(Uint8List pdf, {required double dpi}) =>
+      Printing.raster(pdf, dpi: dpi);
 
   Future<void> printPdf(Bill bill, Uint8List pdf) =>
       Printing.layoutPdf(onLayout: (_) async => pdf, name: invoiceFileName(bill));

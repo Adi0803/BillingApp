@@ -102,8 +102,7 @@ class ShellController extends ChangeNotifier {
 
 /// Everything the app needs, loaded once at start-up.
 class AppState {
-  AppState._(this.repos, this.files, this.products, this.shop, this.billing)
-      : invoices = InvoiceFiles(files);
+  AppState._(this.repos, this.files, this.invoices, this.products, this.shop, this.billing);
 
   final AppRepos repos;
   final FileStore files;
@@ -114,7 +113,12 @@ class AppState {
   final shell = ShellController();
   final events = DataEvents();
 
-  static Future<AppState> load(Database db, FileStore files) async {
+  /// [invoiceFiles] lets tests replace how PDFs are handed to other apps.
+  static Future<AppState> load(
+    Database db,
+    FileStore files, {
+    InvoiceFiles Function(FileStore files)? invoiceFiles,
+  }) async {
     final repos = AppRepos(db);
     final products = ProductsModel(repos.products);
     final shop = ShopModel(repos.settings);
@@ -125,7 +129,8 @@ class AppState {
       shopGstin: () => shop.profile.gstin,
       initial: draft,
     );
-    return AppState._(repos, files, products, shop, billing);
+    final invoices = invoiceFiles?.call(files) ?? InvoiceFiles(files);
+    return AppState._(repos, files, invoices, products, shop, billing);
   }
 
   Future<int> loadSampleData() async {
