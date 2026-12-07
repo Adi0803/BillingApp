@@ -36,6 +36,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // The APK is passed around as a file (WhatsApp, Drive), so its native code
+    // is compressed: one APK for every phone at less than half the size.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 kotlin {
