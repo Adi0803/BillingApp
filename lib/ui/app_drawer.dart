@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../app_state.dart';
+import 'settings/backup_screen.dart';
 import 'settings/shop_screen.dart';
 
 /// The side menu opened from ☰.
@@ -19,9 +20,10 @@ class AppDrawer extends StatelessWidget {
         Navigator.pop(context);
         if (index < Section.values.length) {
           shell.go(Section.values[index]);
-        } else {
-          Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const ShopScreen()));
+          return;
         }
+        final Widget page = index == Section.values.length ? const ShopScreen() : const BackupScreen();
+        Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page));
       },
       children: [
         Padding(
@@ -62,6 +64,10 @@ class AppDrawer extends StatelessWidget {
         const NavigationDrawerDestination(
           icon: Icon(Icons.storefront_outlined),
           label: Text('Shop details'),
+        ),
+        const NavigationDrawerDestination(
+          icon: Icon(Icons.settings_backup_restore),
+          label: Text('Backup & restore'),
         ),
       ],
     );

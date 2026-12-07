@@ -2,13 +2,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'app_state.dart';
+import 'data/backup.dart';
+import 'data/settings_repo.dart';
 import 'logic/bill_editor_controller.dart';
+import 'logic/dates.dart';
 import 'services/file_store.dart';
 import 'services/invoice_files.dart';
 import 'ui/billing/billing_screen.dart';
 import 'ui/bills/bills_screen.dart';
 import 'ui/common.dart';
 import 'ui/products/products_screen.dart';
+import 'ui/settings/backup_screen.dart';
 
 class BillingApp extends StatelessWidget {
   const BillingApp({super.key, required this.state});
@@ -60,9 +64,41 @@ class _HomeShellState extends State<HomeShell> {
       onPause: _saveDraft,
       onDetach: _saveDraft,
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeRemindBackup());
   }
 
   void _saveDraft() => context.read<BillEditorController>().flush();
+
+  /// Once the newest backup is over a week old, a reminder shows when the app
+  /// opens, at most once a day.
+  Future<void> _maybeRemindBackup() async {
+    final repos = context.read<AppRepos>();
+    final now = DateTime.now();
+    final lastBackup = await repos.settings.getTime(kvLastBackupAt);
+    final remind = shouldRemindBackup(
+      now: now,
+      lastBackup: lastBackup,
+      firstBill: await repos.bills.firstCreatedAt(),
+      lastReminder: await repos.settings.getTime(kvBackupReminderAt),
+    );
+    if (!remind || !mounted) return;
+    await repos.settings.setTime(kvBackupReminderAt, now);
+    if (!mounted) return;
+    showSnack(
+      context,
+      lastBackup == null
+          ? 'No backup yet. Keep a copy of your bills off this phone.'
+          : 'Last backup was ${daysAgo(lastBackup, now)}. Time for a new one.',
+      action: SnackBarAction(
+        label: 'Back up',
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute<void>(builder: (_) => const BackupScreen()),
+        ),
+      ),
+      duration: const Duration(seconds: 10),
+    );
+  }
 
   @override
   void dispose() {

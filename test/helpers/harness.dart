@@ -3,9 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:billing_app/app.dart';
 import 'package:billing_app/app_state.dart';
+import 'package:billing_app/data/backup.dart';
 import 'package:billing_app/data/db.dart';
+import 'package:billing_app/services/backup_files.dart';
 import 'package:billing_app/services/file_store.dart';
 import 'package:billing_app/services/invoice_files.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,9 +26,38 @@ class FakeInvoiceFiles extends InvoiceFiles {
   Stream<PdfRaster> rasterize(Uint8List pdf, {required double dpi}) => const Stream.empty();
 }
 
+/// Remembers what the app saved or shared, and hands back [toPick] when the
+/// app asks for a file.
+class FakeBackupFiles extends BackupFiles {
+  FakeBackupFiles();
+
+  String? savedName;
+  Uint8List? saved;
+  Uint8List? toPick;
+
+  @override
+  Future<bool> save(String name, Uint8List bytes) async {
+    savedName = name;
+    saved = bytes;
+    return true;
+  }
+
+  @override
+  Future<bool> share(String name, Uint8List bytes) => save(name, bytes);
+
+  @override
+  Future<Uint8List?> pick() async => toPick;
+}
+
+/// Widget tests can't wait for other threads, so heavy work runs in place.
+void runBackgroundWorkInPlace() {
+  runInBackground = <M, R>(ComputeCallback<M, R> callback, M message) async => callback(message);
+  addTearDown(() => runInBackground = compute);
+}
+
 /// A fresh app on an in-memory database, with the sample shop and products
 /// unless [sample] is false.
-Future<AppState> openTestState({bool sample = true}) async {
+Future<AppState> openTestState({bool sample = true, BackupFiles backupFiles = const BackupFiles()}) async {
   sqfliteFfiInit();
   final db = await AppDatabase.open(
     factory: databaseFactoryFfiNoIsolate,
@@ -34,7 +66,12 @@ Future<AppState> openTestState({bool sample = true}) async {
   addTearDown(db.close);
   final dir = Directory.systemTemp.createTempSync('billing_test');
   addTearDown(() => dir.deleteSync(recursive: true));
-  final state = await AppState.load(db, FileStore(dir.path), invoiceFiles: FakeInvoiceFiles.new);
+  final state = await AppState.load(
+    db,
+    FileStore(dir.path),
+    invoiceFiles: FakeInvoiceFiles.new,
+    backupFiles: backupFiles,
+  );
   if (sample) await state.loadSampleData();
   return state;
 }
@@ -80,6 +117,15 @@ Future<bool> loadRealFonts() async {
   await (FontLoader('MaterialIcons')..addFont(read('$dir/MaterialIcons-Regular.otf'))).load();
   return true;
 }
+
+/// With SCREENSHOTS=1, saves what the screen shows to build/screens/[name].png.
+Future<void> shot(WidgetTester tester, String name) async {
+  if (Platform.environment['SCREENSHOTS'] == '1') await screenshot(tester, name);
+}
+
+/// Tests draw shadows as solid black lines; screenshots should show real
+/// ones. Switch it back off before the test ends.
+void realShadows(bool on) => debugDisableShadows = !on;
 
 /// Saves what the screen shows to build/screens/[name].png.
 Future<void> screenshot(WidgetTester tester, String name, {double pixelRatio = 1}) async {

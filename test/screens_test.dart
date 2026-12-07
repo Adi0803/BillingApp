@@ -1,8 +1,6 @@
 // Walks through every screen on a 360 x 640 phone with real fonts, so text
 // that doesn't fit fails the test. With SCREENSHOTS=1 it also saves a
 // picture of each screen to build/screens/.
-import 'dart:io';
-
 import 'package:billing_app/app_state.dart';
 import 'package:billing_app/data/models.dart';
 import 'package:billing_app/ui/settings/shop_screen.dart';
@@ -10,14 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/harness.dart';
-
-Future<void> shot(WidgetTester tester, String name) async {
-  if (Platform.environment['SCREENSHOTS'] == '1') await screenshot(tester, name);
-}
-
-/// Tests draw shadows as solid black lines; the pictures should show real
-/// ones. Must be undone before the test ends.
-void realShadows(bool on) => debugDisableShadows = !on;
 
 Finder field(String label) => find.widgetWithText(TextField, label);
 

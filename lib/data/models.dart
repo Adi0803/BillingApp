@@ -165,6 +165,18 @@ class BillLine {
         gstBp: gstBp,
       );
 
+  BillLine withProductId(int? productId) => BillLine(
+        productId: productId,
+        code: code,
+        name: name,
+        unit: unit,
+        unitSize: unitSize,
+        hsn: hsn,
+        qty: qty,
+        ratePaise: ratePaise,
+        gstBp: gstBp,
+      );
+
   /// Same product and price as [other] (quantity ignored).
   bool sameItemAs(BillLine other) =>
       code == other.code &&

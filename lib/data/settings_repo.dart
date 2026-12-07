@@ -7,8 +7,11 @@ import 'models.dart';
 const kvShop = 'shop';
 const kvNextInvoiceNo = 'next_invoice_no';
 const kvDraft = 'draft';
+const kvLastBackupAt = 'last_backup_at';
+const kvBackupReminderAt = 'backup_reminder_at';
 
-/// Small key-value settings: shop details, next invoice number, draft bill.
+/// Small key-value settings: shop details, next invoice number, draft bill,
+/// and when the last backup was made.
 class SettingsRepo {
   SettingsRepo(this.db);
 
@@ -56,6 +59,15 @@ class SettingsRepo {
 
   Future<void> saveDraft(Bill? draft) =>
       set(kvDraft, draft == null ? null : jsonEncode(draft.toJson()));
+
+  /// A moment saved with [setTime], or null.
+  Future<DateTime?> getTime(String key) async {
+    final millis = int.tryParse(await get(key) ?? '');
+    return millis == null ? null : DateTime.fromMillisecondsSinceEpoch(millis);
+  }
+
+  Future<void> setTime(String key, DateTime when) =>
+      set(key, '${when.millisecondsSinceEpoch}');
 }
 
 /// KB + 400 -> KB000400.

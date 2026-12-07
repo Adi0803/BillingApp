@@ -29,13 +29,13 @@ class BillRepo {
       }
       final now = nowMillis();
       final id = await txn.insert('bills', {
-        ..._billRow(draft),
+        ...rowOf(draft),
         'invoice_no': invoiceNo,
         'shop_json': jsonEncode(shop.toJson()),
         'created_at': now,
         'updated_at': now,
       });
-      await _insertLines(txn, id, draft.lines);
+      await insertLines(txn, id, draft.lines);
       await settings.setNextInvoiceNumber(number + 1);
       return draft.copyWith(
         id: id,
@@ -52,17 +52,24 @@ class BillRepo {
     return db.transaction((txn) async {
       await txn.update(
         'bills',
-        {..._billRow(bill), 'updated_at': nowMillis()},
+        {...rowOf(bill), 'updated_at': nowMillis()},
         where: 'id = ?',
         whereArgs: [bill.id],
       );
       await txn.delete('bill_lines', where: 'bill_id = ?', whereArgs: [bill.id]);
-      await _insertLines(txn, bill.id!, bill.lines);
+      await insertLines(txn, bill.id!, bill.lines);
     });
   }
 
   Future<void> delete(int id) =>
       db.delete('bills', where: 'id = ?', whereArgs: [id]);
+
+  /// When the oldest bill on this phone was made, or null with no bills.
+  Future<DateTime?> firstCreatedAt() async {
+    final rows = await db.rawQuery('SELECT MIN(created_at) AS first FROM bills');
+    final millis = rows.first['first'] as int?;
+    return millis == null ? null : DateTime.fromMillisecondsSinceEpoch(millis);
+  }
 
   Future<Bill?> get(int id) async {
     final rows = await db.query('bills', where: 'id = ?', whereArgs: [id]);
@@ -128,7 +135,9 @@ class BillRepo {
     ];
   }
 
-  Map<String, Object?> _billRow(Bill bill) {
+  /// The bills-table columns for [bill], except its number, seller details
+  /// and timestamps.
+  static Map<String, Object?> rowOf(Bill bill) {
     final totals = bill.totals;
     return {
       'invoice_date': isoDate(bill.invoiceDate),
@@ -148,7 +157,8 @@ class BillRepo {
     };
   }
 
-  Future<void> _insertLines(
+  /// Saves [lines] as the lines of bill [billId], in order.
+  static Future<void> insertLines(
       DatabaseExecutor txn, int billId, List<BillLine> lines) async {
     final batch = txn.batch();
     for (var i = 0; i < lines.length; i++) {
