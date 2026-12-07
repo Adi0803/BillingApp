@@ -36,6 +36,7 @@ class BillEditorController extends ChangeNotifier {
   BillEditorController.existing({required Bill bill, required this.shopGstin})
       : editing = true,
         settings = null,
+        // ignore: prefer_initializing_formals
         _bill = bill;
 
   final SettingsRepo? settings;
@@ -105,6 +106,10 @@ class BillEditorController extends ChangeNotifier {
     String poNo = '',
     DateTime? poDate,
   }) {
+    // A customer in another state usually means the other kind of GST, so a
+    // choice made by hand is dropped when the customer's state changes.
+    final stateChanged =
+        gstinStateCode(_bill.custGstin) != gstinStateCode(customer.gstin);
     _bill = _bill.copyWith(
       customerId: customer.id,
       custPhone: customer.phone,
@@ -114,6 +119,7 @@ class BillEditorController extends ChangeNotifier {
       site: site,
       poNo: poNo,
       poDate: poDate,
+      taxModeManual: stateChanged ? false : null,
     );
     _applyAutoTaxMode();
     _changed();

@@ -8,6 +8,8 @@ import 'data/product_repo.dart';
 import 'data/sample_data.dart';
 import 'data/settings_repo.dart';
 import 'logic/bill_editor_controller.dart';
+import 'services/file_store.dart';
+import 'services/invoice_files.dart';
 
 class AppRepos {
   AppRepos(this.db)
@@ -100,16 +102,19 @@ class ShellController extends ChangeNotifier {
 
 /// Everything the app needs, loaded once at start-up.
 class AppState {
-  AppState._(this.repos, this.products, this.shop, this.billing);
+  AppState._(this.repos, this.files, this.products, this.shop, this.billing)
+      : invoices = InvoiceFiles(files);
 
   final AppRepos repos;
+  final FileStore files;
+  final InvoiceFiles invoices;
   final ProductsModel products;
   final ShopModel shop;
   final BillEditorController billing;
   final shell = ShellController();
   final events = DataEvents();
 
-  static Future<AppState> load(Database db) async {
+  static Future<AppState> load(Database db, FileStore files) async {
     final repos = AppRepos(db);
     final products = ProductsModel(repos.products);
     final shop = ShopModel(repos.settings);
@@ -120,7 +125,7 @@ class AppState {
       shopGstin: () => shop.profile.gstin,
       initial: draft,
     );
-    return AppState._(repos, products, shop, billing);
+    return AppState._(repos, files, products, shop, billing);
   }
 
   Future<int> loadSampleData() async {

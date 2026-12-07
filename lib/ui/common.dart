@@ -25,8 +25,16 @@ ThemeData appTheme() {
 }
 
 /// Shows a short message at the bottom of the screen, replacing any other.
-void showSnack(BuildContext context, String message, {SnackBarAction? action, Duration? duration}) {
-  final messenger = ScaffoldMessenger.of(context);
+void showSnack(BuildContext context, String message, {SnackBarAction? action, Duration? duration}) =>
+    snackOn(ScaffoldMessenger.of(context), message, action: action, duration: duration);
+
+/// Same as [showSnack], for use after the calling screen has closed.
+void snackOn(
+  ScaffoldMessengerState messenger,
+  String message, {
+  SnackBarAction? action,
+  Duration? duration,
+}) {
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(SnackBar(
     content: Text(message),

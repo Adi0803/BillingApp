@@ -8,7 +8,17 @@ import '../../data/product_repo.dart';
 import '../../logic/money.dart';
 import '../common.dart';
 
-const commonUnits = ['PCS', 'KG', 'FEET', 'METER', 'LITRE', 'BOX', 'BAG', 'COIL', 'SET'];
+const commonUnits = [
+  'PCS',
+  'KG',
+  'FEET',
+  'METER',
+  'LITRE',
+  'BOX',
+  'BAG',
+  'COIL',
+  'SET',
+];
 
 /// Add or edit a product. Pops with the saved [Product] (null if deleted or
 /// cancelled). [prefill] is what was typed in a search, used as the code if
@@ -120,7 +130,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (!_isNew) await products.save(product);
       if (mounted) Navigator.pop(context, saved);
     } on DuplicateCodeException {
-      setState(() => _errors['code'] = '$code is already used by another product');
+      setState(
+        () => _errors['code'] = '$code is already used by another product',
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -155,158 +167,183 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      body: Column(
         children: [
-          TextField(
-            controller: _code,
-            autofocus: _isNew && _code.text.isEmpty,
-            textCapitalization: TextCapitalization.characters,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-              UpperCaseFormatter(),
-              LengthLimitingTextInputFormatter(10),
-            ],
-            decoration: InputDecoration(
-              labelText: 'Code *',
-              helperText: 'Short code to find it fast on bills, e.g. BODR5',
-              errorText: _errors['code'],
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _name,
-            autofocus: _isNew && _code.text.isNotEmpty,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 80,
-            decoration: InputDecoration(
-              labelText: 'Name *',
-              hintText: 'e.g. Borewell Drilling 5" Inch',
-              errorText: _errors['name'],
-            ),
-          ),
-          const FormSection('Unit *', subtitle: 'Keep it 1 where you can, e.g. 1 unit = 1 FEET'),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 16, right: 12),
-                child: Text('1 unit ='),
-              ),
-              SizedBox(
-                width: 76,
-                child: TextField(
-                  controller: _size,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(5),
-                  ],
-                  textAlign: TextAlign.center,
-                  decoration: InputDecoration(errorText: _errors['size']),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _unit,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                TextField(
+                  controller: _code,
+                  autofocus: _isNew && _code.text.isEmpty,
                   textCapitalization: TextCapitalization.characters,
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp('[A-Za-z]')),
+                    FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
                     UpperCaseFormatter(),
                     LengthLimitingTextInputFormatter(10),
                   ],
-                  decoration: InputDecoration(hintText: 'FEET', errorText: _errors['unit']),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 0,
-            children: [
-              for (final unit in commonUnits)
-                ChoiceChip(
-                  label: Text(unit),
-                  selected: _unit.text == unit,
-                  onSelected: (_) => _unit.text = unit,
-                ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: _rate,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [rupeeInput],
-            decoration: InputDecoration(
-              labelText: 'Rate *',
-              prefixText: '₹ ',
-              suffixText: 'per $_unitLabel',
-              errorText: _errors['rate'],
-            ),
-          ),
-          const FormSection('Tax'),
-          TextField(
-            controller: _hsn,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(8),
-            ],
-            decoration: const InputDecoration(labelText: 'HSN / SAC code', hintText: 'e.g. 39172390'),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 110,
-                child: TextField(
-                  controller: _gst,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [rateInput],
                   decoration: InputDecoration(
-                    labelText: 'GST',
-                    suffixText: '%',
-                    errorText: _errors['gst'],
+                    labelText: 'Code *',
+                    helperText:
+                        'Short code to find it fast on bills, e.g. BODR5',
+                    errorText: _errors['code'],
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Wrap(
-                    spacing: 6,
-                    children: [
-                      for (final rate in ['0', '5', '18'])
-                        ChoiceChip(
-                          label: Text('$rate%'),
-                          selected: _gst.text == rate,
-                          onSelected: (_) => setState(() => _gst.text = rate),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _name,
+                  autofocus: _isNew && _code.text.isNotEmpty,
+                  textCapitalization: TextCapitalization.words,
+                  maxLength: 80,
+                  decoration: InputDecoration(
+                    labelText: 'Name *',
+                    hintText: 'e.g. Borewell Drilling 5" Inch',
+                    errorText: _errors['name'],
+                  ),
+                ),
+                const FormSection(
+                  'Unit *',
+                  subtitle: 'Keep it 1 where you can, e.g. 1 unit = 1 FEET',
+                ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 16, right: 12),
+                      child: Text('1 unit ='),
+                    ),
+                    SizedBox(
+                      width: 76,
+                      child: TextField(
+                        controller: _size,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(5),
+                        ],
+                        textAlign: TextAlign.center,
+                        decoration: InputDecoration(errorText: _errors['size']),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _unit,
+                        textCapitalization: TextCapitalization.characters,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp('[A-Za-z]')),
+                          UpperCaseFormatter(),
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        decoration: InputDecoration(
+                          hintText: 'FEET',
+                          errorText: _errors['unit'],
                         ),
-                    ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 0,
+                  children: [
+                    for (final unit in commonUnits)
+                      ChoiceChip(
+                        label: Text(unit),
+                        selected: _unit.text == unit,
+                        onSelected: (_) => _unit.text = unit,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _rate,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: [rupeeInput],
+                  decoration: InputDecoration(
+                    labelText: 'Rate *',
+                    prefixText: '₹ ',
+                    suffixText: 'per $_unitLabel',
+                    errorText: _errors['rate'],
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (!_isNew) ...[
-            const SizedBox(height: 24),
-            Text(
-              'Changes apply to new bills only. Bills already made keep the old details.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                const FormSection('Tax'),
+                TextField(
+                  controller: _hsn,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(8),
+                  ],
+                  decoration: const InputDecoration(
+                    labelText: 'HSN / SAC code',
+                    hintText: 'e.g. 39172390',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 110,
+                      child: TextField(
+                        controller: _gst,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [rateInput],
+                        decoration: InputDecoration(
+                          labelText: 'GST',
+                          suffixText: '%',
+                          errorText: _errors['gst'],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final rate in ['0', '5', '18'])
+                              ChoiceChip(
+                                label: Text('$rate%'),
+                                selected: _gst.text == rate,
+                                onSelected: (_) =>
+                                    setState(() => _gst.text = rate),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (!_isNew) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    'Changes apply to new bills only. Bills already made keep the old details.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
+          ),
+          BottomActionBar(
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              child: Text(_isNew ? 'Save product' : 'Save changes'),
+            ),
+          ),
         ],
-      ),
-      bottomNavigationBar: BottomActionBar(
-        child: FilledButton(
-          onPressed: _saving ? null : _save,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          child: Text(_isNew ? 'Save product' : 'Save changes'),
-        ),
       ),
     );
   }

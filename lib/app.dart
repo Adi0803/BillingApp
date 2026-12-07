@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import 'app_state.dart';
 import 'logic/bill_editor_controller.dart';
+import 'services/file_store.dart';
+import 'services/invoice_files.dart';
 import 'ui/billing/billing_screen.dart';
 import 'ui/bills/bills_screen.dart';
 import 'ui/common.dart';
@@ -19,6 +21,8 @@ class BillingApp extends StatelessWidget {
       providers: [
         Provider<AppState>.value(value: state),
         Provider<AppRepos>.value(value: state.repos),
+        Provider<FileStore>.value(value: state.files),
+        Provider<InvoiceFiles>.value(value: state.invoices),
         ChangeNotifierProvider<ProductsModel>.value(value: state.products),
         ChangeNotifierProvider<ShopModel>.value(value: state.shop),
         ChangeNotifierProvider<BillEditorController>.value(value: state.billing),
