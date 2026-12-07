@@ -67,6 +67,11 @@ The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. It is
 signed with the debug key. Use a permanent signing key before real use, and
 keep that key out of git.
 
+`flutter build apk --release -P testBuild=true` builds **BillingApp Test**
+instead: the same app under another ID, so it installs next to the real one
+and keeps its own data. Use it to try things on a phone that already has real
+bills.
+
 `SCREENSHOTS=1 flutter test test/screens_test.dart test/backup_flow_test.dart`
 saves a picture of every screen at phone size to `build/screens/`.
 `flutter test tool/launcher_icon_test.dart` redraws the launcher icon.

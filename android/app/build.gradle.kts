@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// `flutter build apk --release -P testBuild=true` makes "BillingApp Test": the
+// same app under another ID, so it installs next to the real one and keeps its
+// own data. Used to try things on a phone that already has real bills.
+val testBuild = project.findProperty("testBuild") == "true"
+
 android {
     namespace = "com.billingapp.billing_app"
     compileSdk = flutter.compileSdkVersion
@@ -16,7 +21,8 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.billingapp.billing_app"
+        applicationId = "com.billingapp.billing_app" + if (testBuild) ".test" else ""
+        manifestPlaceholders["appLabel"] = if (testBuild) "BillingApp Test" else "BillingApp"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
