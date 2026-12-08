@@ -74,10 +74,12 @@ class _CustomerPopupState extends State<CustomerPopup> {
   final _gstin = TextEditingController();
   final _site = TextEditingController();
   final _poNo = TextEditingController();
-  final _phoneFocus = FocusNode();
   DateTime? _poDate;
 
-  final _errors = <String, String>{};
+  late final _checks = FormChecks(fields: const ['phone', 'name', 'gstin'], check: _check);
+
+  /// A number that Done found saved for another customer, and their name.
+  ({String phone, String owner})? _phoneTaken;
   List<Customer> _suggestions = const [];
   int _lookup = 0;
   bool _saving = false;
@@ -91,6 +93,7 @@ class _CustomerPopupState extends State<CustomerPopup> {
   late String _initialSnapshot;
 
   bool get _forBill => widget.bill != null;
+  FocusNode get _phoneFocus => _checks.focus('phone');
   CustomerRepo get _repo => context.read<AppRepos>().customers;
 
   @override
@@ -134,7 +137,7 @@ class _CustomerPopupState extends State<CustomerPopup> {
     for (final c in [_phone, _name, _address, _gstin, _site, _poNo]) {
       c.dispose();
     }
-    _phoneFocus.dispose();
+    _checks.dispose();
     super.dispose();
   }
 
@@ -163,12 +166,9 @@ class _CustomerPopupState extends State<CustomerPopup> {
     _gstin.text = customer.gstin;
     _filledFrom = customer;
     _autoFilled = true;
-    _errors.remove('name');
-    _errors.remove('gstin');
   }
 
   Future<void> _onPhoneChanged(String digits) async {
-    _errors.remove('phone');
     if (!_forBill) return;
     final request = ++_lookup;
     if (digits.length == 10) {
@@ -229,23 +229,29 @@ class _CustomerPopupState extends State<CustomerPopup> {
     if (picked != null) setState(() => _poDate = dateOnly(picked));
   }
 
+  /// What is wrong with the form right now, field by field.
+  Map<String, String> _check() {
+    final phone = _phone.text.trim();
+    final taken = _phoneTaken;
+    return {
+      if (phone.length != 10)
+        'phone': 'Enter the 10-digit mobile number'
+      else if (taken != null && taken.phone == phone)
+        'phone': 'This number is already saved for ${taken.owner}',
+      if (_name.text.trim().isEmpty) 'name': 'Enter the customer or company name',
+      'gstin': ?gstinError(normalizeGstin(_gstin.text)),
+    };
+  }
+
   Future<void> _submit() async {
     if (_saving) return;
+    var ok = false;
+    setState(() => ok = _checks.validate());
+    if (!ok) return;
+
     final phone = _phone.text.trim();
     final name = _name.text.trim();
     final gstin = normalizeGstin(_gstin.text);
-    final errors = <String, String>{
-      if (phone.length != 10) 'phone': 'Enter the 10-digit mobile number',
-      if (name.isEmpty) 'name': 'Enter the customer or company name',
-      'gstin': ?gstinError(gstin),
-    };
-    setState(() {
-      _errors
-        ..clear()
-        ..addAll(errors);
-    });
-    if (errors.isNotEmpty) return;
-
     setState(() => _saving = true);
     final details = Customer(
       id: widget.customer?.id,
@@ -275,7 +281,10 @@ class _CustomerPopupState extends State<CustomerPopup> {
         Navigator.pop(context, details);
       }
     } on PhoneTakenException catch (e) {
-      setState(() => _errors['phone'] = 'This number is already saved for ${e.owner.name}');
+      setState(() {
+        _phoneTaken = (phone: phone, owner: e.owner.name);
+        _checks.validate();
+      });
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -316,133 +325,142 @@ class _CustomerPopupState extends State<CustomerPopup> {
         body: Column(
           children: [
             Expanded(
-              child: ListView(
+              // Every field stays built, so a refused Done can scroll to any of them.
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
-                  if (widget.forGenerate)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'Add the customer to generate the bill.',
-                        style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.forGenerate)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          'Add the customer to generate the bill.',
+                          style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                        ),
                       ),
-                    ),
-                  TextField(
-                    controller: _phone,
-                    focusNode: _phoneFocus,
-                    autofocus: _phone.text.isEmpty,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(10),
-                    ],
-                    onChanged: _onPhoneChanged,
-                    style: theme.textTheme.titleMedium,
-                    decoration: InputDecoration(
-                      labelText: 'Phone number *',
-                      prefixIcon: const Icon(Icons.phone_outlined),
-                      errorText: _errors['phone'],
-                      helperText: _autoFilled && digits.length == 10 && _filledFrom?.phone == digits
-                          ? 'Saved customer: details filled in, you can still change them'
-                          : null,
-                    ),
-                  ),
-                  if (showSuggestions) _Suggestions(
-                    title: digits.isEmpty ? 'Recent customers' : 'Saved customers',
-                    customers: _suggestions,
-                    typed: digits,
-                    onPick: _pickSuggestion,
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                    decoration: InputDecoration(
-                      labelText: 'Name *',
-                      hintText: 'e.g. M/s Greenenviro Biosciences',
-                      errorText: _errors['name'],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _address,
-                    textCapitalization: TextCapitalization.sentences,
-                    minLines: 3,
-                    maxLines: 5,
-                    maxLength: addressLimit,
-                    buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
-                      left == 1 ? '1 character left' : '$left characters left',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: left <= 15 ? colors.error : colors.onSurfaceVariant,
-                      ),
-                    ),
-                    decoration: const InputDecoration(labelText: 'Address', alignLabelWithHint: true),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _gstin,
-                    textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-                      UpperCaseFormatter(),
-                      LengthLimitingTextInputFormatter(15),
-                    ],
-                    decoration: InputDecoration(
-                      labelText: 'GSTIN (optional)',
-                      hintText: 'e.g. 27ABCDE1234F1Z0',
-                      helperText: state,
-                      errorText: _errors['gstin'],
-                      errorMaxLines: 2,
-                    ),
-                  ),
-                  if (_forBill) ...[
-                    const FormSection('This bill only (optional)', subtitle: 'Not saved with the customer'),
                     TextField(
-                      controller: _site,
-                      textCapitalization: TextCapitalization.words,
-                      inputFormatters: [LengthLimitingTextInputFormatter(60)],
-                      decoration: const InputDecoration(labelText: 'Site / Location', hintText: 'e.g. TCS-Dighi, Pune'),
+                      key: _checks.key('phone'),
+                      controller: _phone,
+                      focusNode: _phoneFocus,
+                      autofocus: _phone.text.isEmpty,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10),
+                      ],
+                      onChanged: _onPhoneChanged,
+                      style: theme.textTheme.titleMedium,
+                      decoration: InputDecoration(
+                        labelText: 'Phone number *',
+                        prefixIcon: const Icon(Icons.phone_outlined),
+                        errorText: _checks.error('phone'),
+                        helperText: _autoFilled && digits.length == 10 && _filledFrom?.phone == digits
+                            ? 'Saved customer: details filled in, you can still change them'
+                            : null,
+                      ),
+                    ),
+                    if (showSuggestions) _Suggestions(
+                      title: digits.isEmpty ? 'Recent customers' : 'Saved customers',
+                      customers: _suggestions,
+                      typed: digits,
+                      onPick: _pickSuggestion,
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _poNo,
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: const InputDecoration(labelText: 'PO No.'),
-                            inputFormatters: [LengthLimitingTextInputFormatter(30)],
-                          ),
+                    TextField(
+                      key: _checks.key('name'),
+                      focusNode: _checks.focus('name'),
+                      controller: _name,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                      decoration: InputDecoration(
+                        labelText: 'Name *',
+                        hintText: 'e.g. M/s Greenenviro Biosciences',
+                        errorText: _checks.error('name'),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _address,
+                      textCapitalization: TextCapitalization.sentences,
+                      minLines: 3,
+                      maxLines: 5,
+                      maxLength: addressLimit,
+                      buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
+                        left == 1 ? '1 character left' : '$left characters left',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: left <= 15 ? colors.error : colors.onSurfaceVariant,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: InkWell(
-                            onTap: _pickPoDate,
-                            borderRadius: BorderRadius.circular(4),
-                            child: InputDecorator(
-                              decoration: InputDecoration(
-                                labelText: 'PO date',
-                                suffixIcon: _poDate == null
-                                    ? const Icon(Icons.calendar_today_outlined, size: 20)
-                                    : IconButton(
-                                        tooltip: 'Clear PO date',
-                                        icon: const Icon(Icons.close, size: 20),
-                                        onPressed: () => setState(() => _poDate = null),
-                                      ),
-                              ),
-                              isEmpty: _poDate == null,
-                              child: Text(_poDate == null ? '' : slashDate(_poDate!)),
+                      ),
+                      decoration: const InputDecoration(labelText: 'Address', alignLabelWithHint: true),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: _checks.key('gstin'),
+                      focusNode: _checks.focus('gstin'),
+                      controller: _gstin,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
+                        UpperCaseFormatter(),
+                        LengthLimitingTextInputFormatter(15),
+                      ],
+                      decoration: InputDecoration(
+                        labelText: 'GSTIN (optional)',
+                        hintText: 'e.g. 27ABCDE1234F1Z0',
+                        helperText: state,
+                        errorText: _checks.error('gstin'),
+                        errorMaxLines: 2,
+                      ),
+                    ),
+                    if (_forBill) ...[
+                      const FormSection('This bill only (optional)', subtitle: 'Not saved with the customer'),
+                      TextField(
+                        controller: _site,
+                        textCapitalization: TextCapitalization.words,
+                        inputFormatters: [LengthLimitingTextInputFormatter(60)],
+                        decoration: const InputDecoration(labelText: 'Site / Location', hintText: 'e.g. TCS-Dighi, Pune'),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _poNo,
+                              textCapitalization: TextCapitalization.characters,
+                              decoration: const InputDecoration(labelText: 'PO No.'),
+                              inputFormatters: [LengthLimitingTextInputFormatter(30)],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: InkWell(
+                              onTap: _pickPoDate,
+                              borderRadius: BorderRadius.circular(4),
+                              child: InputDecorator(
+                                decoration: InputDecoration(
+                                  labelText: 'PO date',
+                                  suffixIcon: _poDate == null
+                                      ? const Icon(Icons.calendar_today_outlined, size: 20)
+                                      : IconButton(
+                                          tooltip: 'Clear PO date',
+                                          icon: const Icon(Icons.close, size: 20),
+                                          onPressed: () => setState(() => _poDate = null),
+                                        ),
+                                ),
+                                isEmpty: _poDate == null,
+                                child: Text(_poDate == null ? '' : slashDate(_poDate!)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             BottomActionBar(

@@ -44,7 +44,7 @@ class _ShopScreenState extends State<ShopScreen> {
   late final int _initialNext;
   String? _headerImage;
   String? _stampImage;
-  final _errors = <String, String>{};
+  late final _checks = FormChecks(fields: const ['name', 'email', 'gstin', 'ifsc', 'prefix', 'next'], check: _check);
   bool _saving = false;
   bool _done = false;
   String? _loadingImage;
@@ -88,6 +88,7 @@ class _ShopScreenState extends State<ShopScreen> {
     for (final c in _all) {
       c.dispose();
     }
+    _checks.dispose();
     super.dispose();
   }
 
@@ -111,11 +112,11 @@ class _ShopScreenState extends State<ShopScreen> {
   bool get _dirty =>
       !mapEquals(_current.toJson(), _initial.toJson()) || _nextNo.text.trim() != '$_initialNext';
 
-  Future<void> _save() async {
-    if (_saving) return;
+  /// What is wrong with the form right now, field by field.
+  Map<String, String> _check() {
     final profile = _current;
     final next = int.tryParse(_nextNo.text.trim());
-    final errors = <String, String>{
+    return {
       if (profile.name.isEmpty) 'name': 'Enter the shop name; it is printed at the top of every bill',
       'gstin': ?gstinError(profile.gstin),
       if (profile.ifsc.isNotEmpty && !_ifscPattern.hasMatch(profile.ifsc))
@@ -124,15 +125,15 @@ class _ShopScreenState extends State<ShopScreen> {
       if (!_prefixPattern.hasMatch(profile.invoicePrefix)) 'prefix': 'Letters or digits, e.g. KB',
       if (next == null || next < 1) 'next': 'From 1 to 999999',
     };
-    setState(() {
-      _errors
-        ..clear()
-        ..addAll(errors);
-    });
-    if (errors.isNotEmpty) {
-      showSnack(context, errors.length == 1 ? 'Please fix the field marked in red' : 'Please fix the fields marked in red');
-      return;
-    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    var ok = false;
+    setState(() => ok = _checks.validate());
+    if (!ok) return;
+    final profile = _current;
+    final next = int.tryParse(_nextNo.text.trim());
     setState(() => _saving = true);
     final shop = context.read<ShopModel>();
     final billing = context.read<BillEditorController>();
@@ -150,7 +151,9 @@ class _ShopScreenState extends State<ShopScreen> {
     final files = context.read<FileStore>();
     setState(() => _loadingImage = kind);
     try {
-      final picked = await FilePicker.pickFile(type: FileType.image);
+      // Android's file screen, showing only the PNG and JPG images the bill
+      // can use: one tap picks one. (Its photo screen wants a tap on Done.)
+      final picked = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['png', 'jpg']);
       if (picked == null || !mounted) return;
       final prepared = await prepareImage(await picked.readAsBytes());
       if (!mounted) return;
@@ -203,194 +206,210 @@ class _ShopScreenState extends State<ShopScreen> {
         body: Column(
           children: [
             Expanded(
-              child: ListView(
+              // Every field stays built, so a refused Save can scroll to any of them.
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                children: [
-                  Text(
-                    'Printed on every bill. Bills already made keep the details they were made with.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                  const FormSection('Shop'),
-                  TextField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [LengthLimitingTextInputFormatter(60)],
-                    decoration: InputDecoration(labelText: 'Shop name *', errorText: _errors['name']),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _phones,
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [LengthLimitingTextInputFormatter(60)],
-                    decoration: const InputDecoration(
-                      labelText: 'Phone numbers',
-                      hintText: 'e.g. 98220 12345, 020 2712 3456',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Printed on every bill. Bills already made keep the details they were made with.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _address,
-                    textCapitalization: TextCapitalization.sentences,
-                    minLines: 2,
-                    maxLines: 4,
-                    inputFormatters: [LengthLimitingTextInputFormatter(200)],
-                    decoration: const InputDecoration(labelText: 'Address', alignLabelWithHint: true),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                    decoration: InputDecoration(labelText: 'Email', errorText: _errors['email']),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _website,
-                    keyboardType: TextInputType.url,
-                    inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                    decoration: const InputDecoration(labelText: 'Website'),
-                  ),
-                  const FormSection('GST'),
-                  TextField(
-                    controller: _gstin,
-                    textCapitalization: TextCapitalization.characters,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-                      UpperCaseFormatter(),
-                      LengthLimitingTextInputFormatter(15),
-                    ],
-                    decoration: InputDecoration(
-                      labelText: 'GSTIN',
-                      hintText: '27ABCDE1234F1Z0',
-                      helperText: state == null
-                          ? 'Decides CGST + SGST or IGST on each bill'
-                          : '$state: CGST + SGST for customers in $state, IGST for other states',
-                      helperMaxLines: 2,
-                      errorText: _errors['gstin'],
-                      errorMaxLines: 2,
+                    const FormSection('Shop'),
+                    TextField(
+                      key: _checks.key('name'),
+                      focusNode: _checks.focus('name'),
+                      controller: _name,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [LengthLimitingTextInputFormatter(60)],
+                      decoration: InputDecoration(labelText: 'Shop name *', errorText: _checks.error('name')),
                     ),
-                  ),
-                  const FormSection('Bank details', subtitle: 'Printed so customers can pay you'),
-                  TextField(
-                    controller: _bankName,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Bank name'),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _accountNo,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-                      LengthLimitingTextInputFormatter(20),
-                    ],
-                    decoration: const InputDecoration(labelText: 'Account number'),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _ifsc,
-                          textCapitalization: TextCapitalization.characters,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-                            UpperCaseFormatter(),
-                            LengthLimitingTextInputFormatter(11),
-                          ],
-                          decoration: InputDecoration(
-                            labelText: 'IFSC',
-                            errorText: _errors['ifsc'],
-                            errorMaxLines: 3,
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _phones,
+                      keyboardType: TextInputType.phone,
+                      inputFormatters: [LengthLimitingTextInputFormatter(60)],
+                      decoration: const InputDecoration(
+                        labelText: 'Phone numbers',
+                        hintText: 'e.g. 98220 12345, 020 2712 3456',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _address,
+                      textCapitalization: TextCapitalization.sentences,
+                      minLines: 2,
+                      maxLines: 4,
+                      inputFormatters: [LengthLimitingTextInputFormatter(200)],
+                      decoration: const InputDecoration(labelText: 'Address', alignLabelWithHint: true),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: _checks.key('email'),
+                      focusNode: _checks.focus('email'),
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                      decoration: InputDecoration(labelText: 'Email', errorText: _checks.error('email')),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _website,
+                      keyboardType: TextInputType.url,
+                      inputFormatters: [LengthLimitingTextInputFormatter(80)],
+                      decoration: const InputDecoration(labelText: 'Website'),
+                    ),
+                    const FormSection('GST'),
+                    TextField(
+                      key: _checks.key('gstin'),
+                      focusNode: _checks.focus('gstin'),
+                      controller: _gstin,
+                      textCapitalization: TextCapitalization.characters,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
+                        UpperCaseFormatter(),
+                        LengthLimitingTextInputFormatter(15),
+                      ],
+                      decoration: InputDecoration(
+                        labelText: 'GSTIN',
+                        hintText: '27ABCDE1234F1Z0',
+                        helperText: state == null
+                            ? 'Decides CGST + SGST or IGST on each bill'
+                            : '$state: CGST + SGST for customers in $state, IGST for other states',
+                        helperMaxLines: 2,
+                        errorText: _checks.error('gstin'),
+                        errorMaxLines: 2,
+                      ),
+                    ),
+                    const FormSection('Bank details', subtitle: 'Printed so customers can pay you'),
+                    TextField(
+                      controller: _bankName,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(labelText: 'Bank name'),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _accountNo,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
+                        LengthLimitingTextInputFormatter(20),
+                      ],
+                      decoration: const InputDecoration(labelText: 'Account number'),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: _checks.key('ifsc'),
+                            focusNode: _checks.focus('ifsc'),
+                            controller: _ifsc,
+                            textCapitalization: TextCapitalization.characters,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
+                              UpperCaseFormatter(),
+                              LengthLimitingTextInputFormatter(11),
+                            ],
+                            decoration: InputDecoration(
+                              labelText: 'IFSC',
+                              errorText: _checks.error('ifsc'),
+                              errorMaxLines: 3,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: _branch,
-                          textCapitalization: TextCapitalization.words,
-                          decoration: const InputDecoration(labelText: 'Branch'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const FormSection('Invoice numbers'),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 120,
-                        child: TextField(
-                          controller: _prefix,
-                          textCapitalization: TextCapitalization.characters,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
-                            UpperCaseFormatter(),
-                            LengthLimitingTextInputFormatter(6),
-                          ],
-                          decoration: InputDecoration(
-                            labelText: 'Prefix',
-                            errorText: _errors['prefix'],
-                            errorMaxLines: 2,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _branch,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(labelText: 'Branch'),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: _nextNo,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(6),
-                          ],
-                          decoration: InputDecoration(
-                            labelText: 'Next number',
-                            errorText: _errors['next'],
-                            helperText: next != null && next > 0 && _prefixPattern.hasMatch(prefix)
-                                ? 'Next bill: ${formatInvoiceNo(prefix, next)}'
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const FormSection(
-                    'Letterhead and stamp (optional)',
-                    subtitle: 'PNG or JPG. Big photos are made smaller automatically.',
-                  ),
-                  _ImageField(
-                    title: 'Letterhead banner',
-                    hint: 'Printed across the top of the bill instead of the shop name and address. '
-                        'A wide image works best.',
-                    path: _headerImage,
-                    loading: _loadingImage == 'header',
-                    onPick: () => _pickImage('header'),
-                    onRemove: () => setState(() => _headerImage = null),
-                  ),
-                  const SizedBox(height: 12),
-                  _ImageField(
-                    title: 'Stamp or signature',
-                    hint: 'Printed above "Authorised Signatory". A PNG with a see-through background looks best.',
-                    path: _stampImage,
-                    loading: _loadingImage == 'stamp',
-                    onPick: () => _pickImage('stamp'),
-                    onRemove: () => setState(() => _stampImage = null),
-                  ),
-                  const FormSection('Footer', subtitle: 'A line at the bottom of the bill, e.g. your services'),
-                  TextField(
-                    controller: _footer,
-                    textCapitalization: TextCapitalization.sentences,
-                    minLines: 2,
-                    maxLines: 4,
-                    inputFormatters: [LengthLimitingTextInputFormatter(200)],
-                    decoration: const InputDecoration(
-                      hintText: 'e.g. Borewell drilling · Pump installation · Repairs',
+                      ],
                     ),
-                  ),
-                ],
+                    const FormSection('Invoice numbers'),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          child: TextField(
+                            key: _checks.key('prefix'),
+                            focusNode: _checks.focus('prefix'),
+                            controller: _prefix,
+                            textCapitalization: TextCapitalization.characters,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
+                              UpperCaseFormatter(),
+                              LengthLimitingTextInputFormatter(6),
+                            ],
+                            decoration: InputDecoration(
+                              labelText: 'Prefix',
+                              errorText: _checks.error('prefix'),
+                              errorMaxLines: 2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            key: _checks.key('next'),
+                            focusNode: _checks.focus('next'),
+                            controller: _nextNo,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(6),
+                            ],
+                            decoration: InputDecoration(
+                              labelText: 'Next number',
+                              errorText: _checks.error('next'),
+                              helperText: next != null && next > 0 && _prefixPattern.hasMatch(prefix)
+                                  ? 'Next bill: ${formatInvoiceNo(prefix, next)}'
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const FormSection(
+                      'Letterhead and stamp (optional)',
+                      subtitle: 'PNG or JPG. Big photos are made smaller automatically.',
+                    ),
+                    _ImageField(
+                      title: 'Letterhead banner',
+                      hint: 'Printed across the top of the bill instead of the shop name and address. '
+                          'A wide image works best.',
+                      path: _headerImage,
+                      loading: _loadingImage == 'header',
+                      onPick: () => _pickImage('header'),
+                      onRemove: () => setState(() => _headerImage = null),
+                    ),
+                    const SizedBox(height: 12),
+                    _ImageField(
+                      title: 'Stamp or signature',
+                      hint: 'Printed above "Authorised Signatory". A PNG with a see-through background looks best.',
+                      path: _stampImage,
+                      loading: _loadingImage == 'stamp',
+                      onPick: () => _pickImage('stamp'),
+                      onRemove: () => setState(() => _stampImage = null),
+                    ),
+                    const FormSection('Footer', subtitle: 'A line at the bottom of the bill, e.g. your services'),
+                    TextField(
+                      controller: _footer,
+                      textCapitalization: TextCapitalization.sentences,
+                      minLines: 2,
+                      maxLines: 4,
+                      inputFormatters: [LengthLimitingTextInputFormatter(200)],
+                      decoration: const InputDecoration(
+                        hintText: 'e.g. Borewell drilling · Pump installation · Repairs',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             BottomActionBar(

@@ -73,7 +73,9 @@ class _ItemPopupState extends State<ItemPopup> {
     final index = widget.editIndex;
     if (index != null) {
       _item = widget.lines[index];
-      _qty.text = '${_item!.qty}';
+      // Selected, so typing a new quantity replaces the old one.
+      final qty = '${_item!.qty}';
+      _qty.value = TextEditingValue(text: qty, selection: TextSelection(baseOffset: 0, extentOffset: qty.length));
       _searching = false;
     }
     _qty.addListener(() => setState(() => _qtyError = null));
@@ -294,10 +296,10 @@ class _ItemPopupState extends State<ItemPopup> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // In full, even with large text: it is how the
+                            // right item is recognised.
                             Text(
                               item.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
                             ),
                             Text(

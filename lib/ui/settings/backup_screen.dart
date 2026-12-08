@@ -326,11 +326,16 @@ Future<void> showImportResult(BuildContext context, ImportResult result) async {
     if (result.bills > 0) _count(result.bills, 'bill', 'bills'),
     if (result.shopCopied) 'the shop details',
   ];
-  final summary = added.isEmpty
-      ? 'Nothing was missing.'
-      : 'Added ${added.length == 1 ? added.single : '${added.take(added.length - 1).join(', ')} and ${added.last}'}.';
+  final next = result.nextInvoiceNo;
+  final summary = [
+    added.isEmpty
+        ? 'Nothing was missing.'
+        : 'Added ${added.length == 1 ? added.single : '${added.take(added.length - 1).join(', ')} and ${added.last}'}.',
+    // Otherwise the jump in numbers (e.g. KB000004 to KB003001) looks odd.
+    if (next != null) 'Your next bill is $next, after the bills you imported.',
+  ].join(' ');
   if (result.clashes.isEmpty) {
-    showSnack(context, summary);
+    showSnack(context, summary, duration: next == null ? null : const Duration(seconds: 8));
     return;
   }
   await showDialog<void>(

@@ -417,6 +417,7 @@ class ImportResult {
     required this.bills,
     required this.clashes,
     required this.shopCopied,
+    this.nextInvoiceNo,
   });
 
   final int products;
@@ -424,6 +425,10 @@ class ImportResult {
   final int bills;
   final List<String> clashes;
   final bool shopCopied;
+
+  /// The next bill's number, e.g. KB003001, when the import moved it on past
+  /// the imported bills; null when it stayed as it was.
+  final String? nextInvoiceNo;
 
   bool get addedAnything => products + customers + bills > 0 || shopCopied;
 }
@@ -511,6 +516,7 @@ Future<ImportResult> _merge(Transaction txn, BackupContents backup) async {
     bills: plan.bills.length,
     clashes: plan.clashes,
     shopCopied: plan.copiesShop,
+    nextInvoiceNo: next == current ? null : formatInvoiceNo(shop.invoicePrefix, next),
   );
 }
 

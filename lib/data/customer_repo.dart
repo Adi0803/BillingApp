@@ -101,19 +101,22 @@ class CustomerRepo {
     );
   }
 
+  /// Every customer with their bills so far: the one with the latest bill
+  /// first, then customers with no bills yet, newest first.
   Future<List<CustomerSummary>> summaries({String query = ''}) async {
     final q = query.trim();
+    // SQLite puts NULLs last in DESC order: customers with no bills go last.
     final rows = await db.rawQuery('''
       SELECT c.*,
              COUNT(b.id) AS bill_count,
              COALESCE(SUM(b.total_paise), 0) AS total_paise,
              MAX(b.invoice_date) AS last_date,
-             COALESCE(MAX(b.created_at), c.updated_at) AS last_activity
+             MAX(b.created_at) AS last_created
       FROM customers c
       LEFT JOIN bills b ON b.customer_id = c.id
       ${q.isEmpty ? '' : r"WHERE c.name LIKE ? ESCAPE '\' OR c.phone LIKE ? ESCAPE '\'"}
       GROUP BY c.id
-      ORDER BY last_activity DESC, c.id DESC
+      ORDER BY last_date DESC, last_created DESC, c.updated_at DESC, c.id DESC
     ''', q.isEmpty ? null : [likeAnywhere(q), likeAnywhere(q)]);
     return [
       for (final row in rows)

@@ -32,7 +32,8 @@ This is a demo for one shop owner. Nothing is sent to a server.
     WhatsApp or by email.
   - **Import** adds only what the phone is missing. Products are matched
     by code, customers by phone number, bills by invoice number. Nothing
-    already on the phone is changed.
+    already on the phone is changed. New bills are numbered after the
+    imported ones, and the import says which number comes next.
   - If no backup has been made for a week, a reminder shows when the app
     opens.
 

@@ -48,6 +48,88 @@ void snackOn(
   ));
 }
 
+/// Opens [page] on top of this screen. Whatever had the cursor gives it up
+/// first, so coming back doesn't bring the keyboard up again.
+Future<T?> openPage<T>(BuildContext context, Widget page) {
+  FocusManager.instance.primaryFocus?.unfocus();
+  return Navigator.push<T>(context, MaterialPageRoute<T>(builder: (_) => page));
+}
+
+/// The checks of a form with a Save or Done button.
+///
+/// Save checks every field. From then on, a field that failed is checked
+/// again each time the form rebuilds, so its message goes away as soon as
+/// the field is right (and comes back if it goes wrong again). Fields that
+/// passed wait for the next Save. A refused Save brings the first field that
+/// failed into view, so its message is never out of sight.
+///
+/// Give each field that can fail [key] and [focus], and show [error] under
+/// it. The form must rebuild as its fields change.
+class FormChecks {
+  /// [fields] lists the fields that can fail, from the top of the form down.
+  /// [check] gives the message for each field that is wrong right now.
+  FormChecks({required this.fields, required this.check});
+
+  final List<String> fields;
+  final Map<String, String> Function() check;
+
+  final _failed = <String>{};
+  final _keys = <String, GlobalKey>{};
+  final _focus = <String, FocusNode>{};
+
+  GlobalKey key(String field) => _keys.putIfAbsent(field, GlobalKey.new);
+
+  FocusNode focus(String field) => _focus.putIfAbsent(field, FocusNode.new);
+
+  /// The message to show under [field] now, if any.
+  String? error(String field) => _failed.contains(field) ? check()[field] : null;
+
+  /// Checks every field, as Save does. Call it inside setState. Returns true
+  /// when all are right; otherwise the first wrong field is brought into
+  /// view once the messages are on screen.
+  bool validate() {
+    final errors = check();
+    _failed
+      ..clear()
+      ..addAll(errors.keys);
+    if (errors.isEmpty) return true;
+    final first = fields.firstWhere(errors.containsKey, orElse: () => errors.keys.first);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(first));
+    return false;
+  }
+
+  /// Scrolls [field], with its message, into view. With the keyboard open,
+  /// the cursor moves there too, ready to fix it.
+  Future<void> _reveal(String field) async {
+    final context = _keys[field]?.currentContext;
+    if (context == null || !context.mounted) return;
+    // Only one of the two moves anything: up to a field above the screen,
+    // or down to one below it. A field already in view stays where it is.
+    for (final policy in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    ]) {
+      await Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: policy,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+      if (!context.mounted) return;
+    }
+    // Moving the cursor while the keyboard is closed would open it over the
+    // message just brought into view. (The view's own insets: a Scaffold
+    // takes the keyboard out of the MediaQuery its page sees.)
+    if (View.of(context).viewInsets.bottom > 0) _focus[field]?.requestFocus();
+  }
+
+  void dispose() {
+    for (final node in _focus.values) {
+      node.dispose();
+    }
+  }
+}
+
 /// Yes/no dialog. Resolves to true only when the confirm button is pressed.
 Future<bool> confirm(
   BuildContext context, {
@@ -142,22 +224,24 @@ class SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      focusNode: focusNode,
-      autofocus: autofocus,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: hint,
-        prefixIcon: const Icon(Icons.search),
-        isDense: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
-        suffixIcon: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) => controller.text.isEmpty
-              ? const SizedBox.shrink()
+    // Rebuilt as the text changes: the clear button only takes room while
+    // there is something to clear, so the hint has the whole width.
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => TextField(
+        controller: controller,
+        focusNode: focusNode,
+        autofocus: autofocus,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: hint,
+          prefixIcon: const Icon(Icons.search),
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
+          suffixIcon: controller.text.isEmpty
+              ? null
               : IconButton(
                   tooltip: 'Clear',
                   icon: const Icon(Icons.close),

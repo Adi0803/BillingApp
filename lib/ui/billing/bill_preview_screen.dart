@@ -120,7 +120,23 @@ class _BillScreenState extends State<BillScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(bill == null ? '' : (widget.justGenerated ? 'Bill ${bill.invoiceNo} ready' : bill.invoiceNo!)),
+          // Short enough to fit beside the buttons, even with large text.
+          title: bill == null
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(bill.invoiceNo!),
+                    if (widget.justGenerated)
+                      Text(
+                        'Saved, ready to share',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                  ],
+                ),
           actions: [
             IconButton(
               tooltip: 'Edit bill',

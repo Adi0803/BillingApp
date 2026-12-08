@@ -171,6 +171,21 @@ void main() {
     expect(await bills.list(query: '9108'), hasLength(2));
   });
 
+  test('customers are listed by their latest bill, then those with no bills', () async {
+    final older = await customers.saveByPhone(const Customer(phone: '9000000001', name: 'Older bill'));
+    final newer = await customers.saveByPhone(const Customer(phone: '9000000002', name: 'Newer bill'));
+    final line = BillLine.fromProduct(sampleProducts.first, 1);
+    await bills.create(draftWith([line], customer: older).copyWith(invoiceDate: DateTime(2026, 11, 1)), shop);
+    await bills.create(draftWith([line], customer: newer).copyWith(invoiceDate: DateTime(2026, 11, 20)), shop);
+    // Added last, but with no bills: it goes after everyone who has bills.
+    await customers.saveByPhone(const Customer(phone: '9000000003', name: 'No bills'));
+    // A bill made today but dated earlier still counts by its date.
+    await bills.create(draftWith([line], customer: older).copyWith(invoiceDate: DateTime(2026, 10, 1)), shop);
+
+    final names = [for (final s in await customers.summaries()) s.customer.name];
+    expect(names, ['Newer bill', 'Older bill', 'No bills']);
+  });
+
   test('product codes are unique, ignoring case', () async {
     await products.insert(sampleProducts.first);
     expect(

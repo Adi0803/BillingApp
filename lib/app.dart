@@ -45,7 +45,7 @@ class BillingApp extends StatelessWidget {
 
 /// Shows the drawer section that is selected. Back from Products or Bills
 /// returns to Billing; back on Billing leaves the app (the bill in progress
-/// is already saved).
+/// is already saved). With the side menu open, Back only closes the menu.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -109,8 +109,12 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final section = context.watch<ShellController>().section;
+    // While the side menu is open, Back only closes it: the route closes
+    // the menu itself when it is allowed to pop. (This also rebuilds the
+    // shell as the menu opens and closes.)
+    final menuOpen = ModalRoute.of(context)?.willHandlePopInternally ?? false;
     return PopScope(
-      canPop: section == Section.billing,
+      canPop: section == Section.billing || menuOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) context.read<ShellController>().go(Section.billing);
       },

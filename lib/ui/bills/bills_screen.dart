@@ -149,10 +149,7 @@ class BillRow extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final items = bill.itemCount == 1 ? '1 item' : '${bill.itemCount} items';
     return ListTile(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => BillScreen(billId: bill.id)),
-      ),
+      onTap: () => openPage<void>(context, BillScreen(billId: bill.id)),
       title: Row(
         children: [
           Expanded(
@@ -200,10 +197,7 @@ class CustomerRow extends StatelessWidget {
       if (summary.billCount > 0 && last != null) 'last ${friendlyDate(last, withYear: last.year != now.year)}',
     ];
     return ListTile(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute<void>(builder: (_) => CustomerPage(customerId: c.id!)),
-      ),
+      onTap: () => openPage<void>(context, CustomerPage(customerId: c.id!)),
       leading: CircleAvatar(
         backgroundColor: theme.colorScheme.secondaryContainer,
         child: Text(

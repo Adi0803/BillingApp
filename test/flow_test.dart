@@ -121,7 +121,8 @@ void main() {
     await tester.tap(find.text('Done, generate bill'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Bill DB000001 ready'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('DB000001')), findsOneWidget);
+    expect(find.text('Saved, ready to share'), findsOneWidget);
     final saved = await state.repos.bills.list();
     expect(saved.single.invoiceNo, 'DB000001');
     expect(saved.single.custName, 'Greenenviro Biosciences');

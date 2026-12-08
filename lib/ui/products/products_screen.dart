@@ -26,12 +26,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     super.dispose();
   }
 
-  Future<void> _open([Product? product]) async {
-    await Navigator.push<Product>(
-      context,
-      MaterialPageRoute(builder: (_) => ProductFormScreen(product: product)),
-    );
-  }
+  Future<void> _open([Product? product]) => openPage<Product>(context, ProductFormScreen(product: product));
 
   Future<void> _loadSamples() async {
     final added = await context.read<AppState>().loadSampleData();

@@ -139,7 +139,9 @@ class _InvoiceHeader extends StatelessWidget {
                     ),
                     if (pending)
                       TextSpan(
-                        text: '  given on generate',
+                        // Kept together: with large text the whole phrase
+                        // moves under the number instead of splitting.
+                        text: '  given\u00A0on\u00A0generate',
                         style: theme.textTheme.bodySmall?.copyWith(color: muted),
                       ),
                   ]),

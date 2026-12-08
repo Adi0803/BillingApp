@@ -118,6 +118,7 @@ void main() {
     final result = await importBackup(newPhone.db, newPhone.files, backup);
     expect(result.bills, 3);
     expect(result.shopCopied, isTrue);
+    expect(result.nextInvoiceNo, 'KB000402', reason: 'the import says where numbering goes on');
 
     // Products, customers and the shop are identical.
     final productsBefore = [for (final p in await oldPhone.repos.products.all()) p.toMap()];
@@ -188,6 +189,7 @@ void main() {
 
     final result = await importBackup(phone.db, phone.files, backup);
     expect(result.bills, 1);
+    expect(result.nextInvoiceNo, isNull, reason: 'numbering was already past the backup');
 
     final after = await phone.repos.products.all();
     expect(after.firstWhere((p) => p.code == 'BODR5').ratePaise, 12000);
@@ -222,6 +224,7 @@ void main() {
 
     final result = await importBackup(b.db, b.files, backup);
     expect(result.clashes, ['DB000001']);
+    expect(result.nextInvoiceNo, 'DB000003');
     final mine = (await b.repos.bills.list(query: 'DB000001')).single;
     expect(mine.custName, 'Customer Z', reason: "this phone's bill is untouched");
     expect(await b.repos.settings.nextInvoiceNumber(), 3, reason: 'past DB000002');

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
 import '../data/models.dart';
@@ -22,8 +20,8 @@ TaxMode autoTaxMode(String shopGstin, String customerGstin) {
 /// Holds the bill on the billing screen: the bill in progress (saved
 /// automatically) or a generated bill being edited.
 class BillEditorController extends ChangeNotifier {
-  /// The bill in progress. It is saved to [settings] shortly after every
-  /// change, so closing the app never loses it.
+  /// The bill in progress. It is saved to [settings] as soon as it changes,
+  /// so closing the app, even by force, never loses it.
   BillEditorController.draft({
     required SettingsRepo this.settings,
     required this.shopGstin,
@@ -58,8 +56,11 @@ class BillEditorController extends ChangeNotifier {
 
   ({int index, BillLine line})? _deleted;
 
-  Timer? _saveTimer;
-  static const saveDelay = Duration(milliseconds: 400);
+  /// The write of the bill in progress that is running, if any.
+  Future<void>? _writing;
+
+  /// True when the bill has changed since it was last written.
+  bool _unsaved = false;
 
   void addLine(BillLine line) {
     _bill = _bill.copyWith(lines: [..._bill.lines, line]);
@@ -168,25 +169,37 @@ class BillEditorController extends ChangeNotifier {
   void _changed() {
     _dirty = true;
     notifyListeners();
-    if (settings != null) {
-      _saveTimer?.cancel();
-      _saveTimer = Timer(saveDelay, flush);
+    if (settings == null) return;
+    // Written straight away: Android can close the app at any moment. A
+    // change made while a write is running is written as soon as it ends,
+    // so writes never overlap and the newest bill is always written last.
+    _unsaved = true;
+    _writing ??= _write();
+  }
+
+  Future<void> _write() async {
+    try {
+      while (_unsaved) {
+        _unsaved = false;
+        await settings!.saveDraft(_bill.isBlank ? null : _bill);
+      }
+    } on Object catch (error, stack) {
+      _unsaved = true; // tried again with the next change, or by [flush]
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'billing',
+        context: ErrorDescription('while saving the bill in progress'),
+      ));
+    } finally {
+      _writing = null;
     }
   }
 
-  /// Writes the bill in progress now (also called when the app goes to the
-  /// background).
+  /// Waits until the bill in progress is written (also called when the app
+  /// goes to the background).
   Future<void> flush() async {
-    _saveTimer?.cancel();
-    _saveTimer = null;
-    final repo = settings;
-    if (repo == null) return;
-    await repo.saveDraft(_bill.isBlank ? null : _bill);
-  }
-
-  @override
-  void dispose() {
-    _saveTimer?.cancel();
-    super.dispose();
+    if (_unsaved) _writing ??= _write();
+    await _writing;
   }
 }
