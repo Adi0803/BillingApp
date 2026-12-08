@@ -15,9 +15,10 @@ import 'ui/products/products_screen.dart';
 import 'ui/settings/backup_screen.dart';
 
 class BillingApp extends StatelessWidget {
-  const BillingApp({super.key, required this.state});
+  BillingApp({super.key, required this.state});
 
   final AppState state;
+  final _messages = MessagesStayOnTheirScreen();
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +38,7 @@ class BillingApp extends StatelessWidget {
         title: 'BillingApp',
         debugShowCheckedModeBanner: false,
         theme: appTheme(),
+        navigatorObservers: [_messages],
         home: const HomeShell(),
       ),
     );
@@ -55,6 +57,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   late final AppLifecycleListener _lifecycle;
+  late final ShellController _shell;
 
   @override
   void initState() {
@@ -64,8 +67,12 @@ class _HomeShellState extends State<HomeShell> {
       onPause: _saveDraft,
       onDetach: _saveDraft,
     );
+    _shell = context.read<ShellController>()..addListener(_clearMessages);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeRemindBackup());
   }
+
+  /// A message belongs to the section it appeared on, such as UNDO on Billing.
+  void _clearMessages() => ScaffoldMessenger.of(context).clearSnackBars();
 
   void _saveDraft() => context.read<BillEditorController>().flush();
 
@@ -102,6 +109,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    _shell.removeListener(_clearMessages);
     _lifecycle.dispose();
     super.dispose();
   }

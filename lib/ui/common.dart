@@ -49,7 +49,29 @@ void snackOn(
     content: Text(message),
     action: action,
     duration: duration ?? const Duration(seconds: 4),
+    // It goes by itself, even with a button such as UNDO. With a screen
+    // reader on, one with a button stays until it is used or swiped away.
+    persist: action != null && MediaQuery.accessibleNavigationOf(messenger.context),
   ));
+}
+
+/// A message belongs to the screen it appeared on. Opening another screen
+/// or pop-up, or closing this one, takes it away, so an UNDO never sits over
+/// another screen's buttons or acts on a bill that is out of view.
+class MessagesStayOnTheirScreen extends NavigatorObserver {
+  void _clear() => navigator?.context.findAncestorStateOfType<ScaffoldMessengerState>()?.clearSnackBars();
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) => _clear();
 }
 
 /// Opens [page] on top of this screen. Whatever had the cursor gives it up

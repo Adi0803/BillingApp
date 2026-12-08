@@ -359,6 +359,13 @@ void main() {
     expect(inView(tester, find.text('Should look like SBIN0001234 (11 characters)')), isTrue);
     expect(inView(tester, label), isTrue, reason: 'the label sits half above the field: it is not cut off');
     await shot(tester, 'round2_01_ifsc');
+
+    // Fixed and saved: the page closes, and its message shows on the one below.
+    await tester.enterText(field('IFSC'), '');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shop details'), findsNothing);
+    expect(find.text('Shop details saved'), findsOneWidget);
     await settleTimers(tester);
   });
 
@@ -380,6 +387,142 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpAndSettle();
     expect(shownInFull(tester, note), isTrue, reason: 'with large text too');
+    await settleTimers(tester);
+  });
+
+  // Found on the phone in round 3.
+
+  /// Adds BODR5 to the bill in progress, then deletes it with the line's
+  /// pop-up, which leaves "Removed BODR5 from line 1" with UNDO.
+  Future<void> addThenDelete(WidgetTester tester, AppState state) async {
+    state.billing.addLine(BillLine.fromProduct(state.products.items.firstWhere((p) => p.code == 'BODR5'), 1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Borewell Drilling 5" Inch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Removed BODR5 from line 1'), findsOneWidget);
+  }
+
+  testWidgets('UNDO goes by itself after 5 seconds', (tester) async {
+    usePhoneScreen(tester);
+    final state = await openTestState();
+    await pumpApp(tester, state);
+    await addThenDelete(tester, state);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('UNDO'), findsOneWidget, reason: 'there is time to use it');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('UNDO'), findsNothing, reason: 'then it goes, like every other message');
+    expect(state.billing.bill.lines, isEmpty);
+    await settleTimers(tester);
+  });
+
+  testWidgets('the backup reminder goes by itself after 10 seconds', (tester) async {
+    usePhoneScreen(tester);
+    final state = await openTestState();
+    final customer = await state.repos.customers.saveByPhone(
+      const Customer(phone: '9822012345', name: 'Ramesh Patil'),
+    );
+    state.billing.reset(customer: customer);
+    state.billing.addLine(BillLine.fromProduct(state.products.items.firstWhere((p) => p.code == 'BODR5'), 10));
+    await state.repos.bills.create(state.billing.bill, state.shop.profile);
+    state.billing.reset();
+    final tenDaysAgo = DateTime.now().subtract(const Duration(days: 10));
+    await state.repos.db.update('bills', {'created_at': tenDaysAgo.millisecondsSinceEpoch});
+    await pumpApp(tester, state);
+    final reminder = find.text('No backup yet. Keep a copy of your bills off this phone.');
+    expect(reminder, findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 9));
+    expect(reminder, findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(reminder, findsNothing);
+    await settleTimers(tester);
+  });
+
+  testWidgets('a message stays on the screen it appeared on', (tester) async {
+    usePhoneScreen(tester);
+    final state = await openTestState();
+    await pumpApp(tester, state);
+
+    // As on the phone: UNDO was still up over the customer pop-up's Done.
+    await addThenDelete(tester, state);
+    await tester.tap(find.text('Add customer'));
+    await tester.pumpAndSettle();
+    expect(find.text('UNDO'), findsNothing, reason: 'opening a pop-up takes it away');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('UNDO'), findsNothing, reason: 'and it does not come back');
+
+    // Going to another part of the app takes it away too.
+    await addThenDelete(tester, state);
+    state.shell.go(Section.products);
+    await tester.pumpAndSettle();
+    expect(find.text('UNDO'), findsNothing);
+    expect(state.billing.bill.lines, isEmpty);
+    await settleTimers(tester);
+  });
+
+  testWidgets('closing a bill being edited asks only if it really changed', (tester) async {
+    usePhoneScreen(tester);
+    final state = await openTestState();
+    final customer = await state.repos.customers.saveByPhone(
+      const Customer(phone: '9876543210', name: 'Test Customer One'),
+    );
+    state.billing.setCustomer(customer);
+    for (final code in ['BODR5', 'PVC140']) {
+      state.billing.addLine(BillLine.fromProduct(state.products.items.firstWhere((p) => p.code == code), 10));
+    }
+    final bill = await state.repos.bills.create(state.billing.bill, state.shop.profile);
+    state.billing.reset();
+    await pumpApp(tester, state);
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(
+      MaterialPageRoute<void>(builder: (_) => BillScreen(billId: bill.id!)),
+    );
+    await tester.pumpAndSettle();
+    const pvc = '140 MM PVC Casing Pipe (Jay Kisan) 6 KG';
+    Future<void> deleteLine2() async {
+      await tester.tap(find.text(pvc));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Removed PVC140 from line 2'), findsOneWidget);
+    }
+
+    // Delete a line, then UNDO: the bill is as it was, so it just closes.
+    await tester.tap(find.byTooltip('Edit bill'));
+    await tester.pumpAndSettle();
+    await deleteLine2();
+    await tester.tap(find.text('UNDO'));
+    await tester.pumpAndSettle();
+    await pressBack(tester);
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(find.text('Editing ${bill.invoiceNo}'), findsNothing, reason: 'closed with no question');
+
+    // A real change still asks first. Its UNDO goes with the edit.
+    await tester.tap(find.byTooltip('Edit bill'));
+    await tester.pumpAndSettle();
+    await deleteLine2();
+    await pressBack(tester);
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editing ${bill.invoiceNo}'), findsNothing);
+    expect(find.text('UNDO'), findsNothing, reason: 'it would act on the closed edit');
+    expect((await state.repos.bills.get(bill.id!))!.lines, hasLength(2), reason: 'nothing was saved');
+
+    // Saved: the edit closes, and its message shows on the bill below.
+    await tester.tap(find.byTooltip('Edit bill'));
+    await tester.pumpAndSettle();
+    await deleteLine2();
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Editing ${bill.invoiceNo}'), findsNothing);
+    expect(find.text('Changes saved'), findsOneWidget);
+    expect((await state.repos.bills.get(bill.id!))!.lines, hasLength(1));
     await settleTimers(tester);
   });
 }

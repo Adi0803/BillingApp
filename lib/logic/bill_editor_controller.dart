@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/models.dart';
@@ -27,6 +29,7 @@ class BillEditorController extends ChangeNotifier {
     required this.shopGstin,
     Bill? initial,
   })  : editing = false,
+        _opened = null,
         _bill = initial ?? Bill.empty();
 
   /// A generated bill opened for changes. Nothing is saved until the screen
@@ -34,6 +37,7 @@ class BillEditorController extends ChangeNotifier {
   BillEditorController.existing({required Bill bill, required this.shopGstin})
       : editing = true,
         settings = null,
+        _opened = jsonEncode(bill.toJson()),
         // ignore: prefer_initializing_formals
         _bill = bill;
 
@@ -46,8 +50,13 @@ class BillEditorController extends ChangeNotifier {
 
   bool _dirty = false;
 
+  /// A generated bill as it was opened.
+  final String? _opened;
+
   /// True once anything was changed (used to ask before discarding edits).
-  bool get isDirty => _dirty;
+  /// An opened bill counts only if it differs from how it was opened, so a
+  /// delete that was undone doesn't count.
+  bool get isDirty => _dirty && (_opened == null || jsonEncode(_bill.toJson()) != _opened);
 
   /// Index of the line to highlight briefly, and a counter that changes on
   /// every highlight so the same line can flash twice.
