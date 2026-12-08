@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderAbstractViewport, RevealedOffset;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,9 @@ ThemeData appTheme() {
     inputDecorationTheme: const InputDecorationTheme(
       border: OutlineInputBorder(),
       floatingLabelBehavior: FloatingLabelBehavior.auto,
+      // Hints and messages under a field wrap rather than end in "…".
+      helperMaxLines: 3,
+      errorMaxLines: 3,
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     cardTheme: CardThemeData(
@@ -98,24 +102,33 @@ class FormChecks {
     return false;
   }
 
-  /// Scrolls [field], with its message, into view. With the keyboard open,
-  /// the cursor moves there too, ready to fix it.
+  /// Scrolls [field], with its label and message, into view. With the
+  /// keyboard open, the cursor moves there too, ready to fix it.
   Future<void> _reveal(String field) async {
     final context = _keys[field]?.currentContext;
-    if (context == null || !context.mounted) return;
-    // Only one of the two moves anything: up to a field above the screen,
-    // or down to one below it. A field already in view stays where it is.
-    for (final policy in [
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-    ]) {
-      await Scrollable.ensureVisible(
-        context,
-        alignmentPolicy: policy,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
+    final box = context?.findRenderObject();
+    if (context == null || !context.mounted || box is! RenderBox) return;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    final position = Scrollable.maybeOf(context)?.position;
+    if (viewport != null && position != null) {
+      // The label sits on the field's top edge, half above it: keep room
+      // for it, and a little below the message.
+      final area = Rect.fromLTRB(0, -24, box.size.width, box.size.height + 12);
+      // Only as far as needed: up to a field above the screen, or down to
+      // one below it. A field already in view stays where it is.
+      final target = RevealedOffset.clampOffset(
+        leadingEdgeOffset: viewport.getOffsetToReveal(box, 0, rect: area),
+        trailingEdgeOffset: viewport.getOffsetToReveal(box, 1, rect: area),
+        currentOffset: position.pixels,
       );
-      if (!context.mounted) return;
+      if (target != null) {
+        await position.animateTo(
+          target.offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        );
+        if (!context.mounted) return;
+      }
     }
     // Moving the cursor while the keyboard is closed would open it over the
     // message just brought into view. (The view's own insets: a Scaffold

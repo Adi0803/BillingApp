@@ -277,9 +277,7 @@ class _ShopScreenState extends State<ShopScreen> {
                         helperText: state == null
                             ? 'Decides CGST + SGST or IGST on each bill'
                             : '$state: CGST + SGST for customers in $state, IGST for other states',
-                        helperMaxLines: 2,
                         errorText: _checks.error('gstin'),
-                        errorMaxLines: 2,
                       ),
                     ),
                     const FormSection('Bank details', subtitle: 'Printed so customers can pay you'),
@@ -316,7 +314,6 @@ class _ShopScreenState extends State<ShopScreen> {
                             decoration: InputDecoration(
                               labelText: 'IFSC',
                               errorText: _checks.error('ifsc'),
-                              errorMaxLines: 3,
                             ),
                           ),
                         ),
@@ -349,7 +346,6 @@ class _ShopScreenState extends State<ShopScreen> {
                             decoration: InputDecoration(
                               labelText: 'Prefix',
                               errorText: _checks.error('prefix'),
-                              errorMaxLines: 2,
                             ),
                           ),
                         ),

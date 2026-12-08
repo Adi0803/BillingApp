@@ -103,6 +103,11 @@ void main() {
     await state.repos.db.update('bills', {'created_at': tenDaysAgo.millisecondsSinceEpoch});
     await pumpApp(tester, state);
     expect(find.text('No backup yet. Keep a copy of your bills off this phone.'), findsOneWidget);
+    // It shows above the bill's total and "Generate bill", never over them.
+    final reminder = tester.getRect(find.byType(SnackBar));
+    final count = find.textContaining(RegExp(r'^(No items|1 item|\d+ items)$'));
+    expect(reminder.bottom, lessThanOrEqualTo(tester.getRect(count).top));
+    expect(reminder.bottom, lessThanOrEqualTo(tester.getRect(find.text('Generate bill')).top));
     await shot(tester, '26_backup_reminder');
 
     await tester.tap(find.text('Back up'));

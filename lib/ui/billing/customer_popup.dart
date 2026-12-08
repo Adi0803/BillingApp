@@ -412,7 +412,6 @@ class _CustomerPopupState extends State<CustomerPopup> {
                         hintText: 'e.g. 27ABCDE1234F1Z0',
                         helperText: state,
                         errorText: _checks.error('gstin'),
-                        errorMaxLines: 2,
                       ),
                     ),
                     if (_forBill) ...[

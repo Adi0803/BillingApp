@@ -101,7 +101,8 @@ class _BillingScreenState extends State<BillingScreen> {
         ],
       ),
       drawer: const AppDrawer(),
-      body: BillEditorBody(
+      body: const BillEditorBody(),
+      bottomNavigationBar: _BillTotalBar(
         actionLabel: 'Generate bill',
         busy: _generating,
         onAction: _generate,
@@ -205,7 +206,8 @@ class _BillEditScreenState extends State<BillEditScreen> {
               ),
               title: Text('Editing ${widget.bill.invoiceNo}'),
             ),
-            body: BillEditorBody(
+            body: const BillEditorBody(),
+            bottomNavigationBar: _BillTotalBar(
               actionLabel: 'Save changes',
               busy: _saving,
               onAction: _save,
@@ -217,19 +219,10 @@ class _BillEditScreenState extends State<BillEditScreen> {
   }
 }
 
-/// The "Add item" button, the scrollable bill and the bottom bar with the
-/// total. Works on the nearest [BillEditorController].
+/// The "Add item" button and the scrollable bill, for the nearest
+/// [BillEditorController]. The page puts the total bar below it.
 class BillEditorBody extends StatefulWidget {
-  const BillEditorBody({
-    super.key,
-    required this.actionLabel,
-    required this.onAction,
-    this.busy = false,
-  });
-
-  final String actionLabel;
-  final VoidCallback onAction;
-  final bool busy;
+  const BillEditorBody({super.key});
 
   @override
   State<BillEditorBody> createState() => _BillEditorBodyState();
@@ -328,7 +321,6 @@ class _BillEditorBodyState extends State<BillEditorBody> {
     _scrollToFlash(billing);
     final bill = billing.bill;
     final theme = Theme.of(context);
-    final totals = bill.totals;
     final invoiceNo = billing.editing ? bill.invoiceNo ?? '' : shop.nextInvoiceNo;
     final shopGstin = billing.editing ? bill.shop?.gstin ?? shop.profile.gstin : shop.profile.gstin;
 
@@ -365,58 +357,76 @@ class _BillEditorBodyState extends State<BillEditorBody> {
             ),
           ),
         ),
-        Material(
-          color: theme.colorScheme.surfaceContainer,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          bill.lines.isEmpty
-                              ? 'No items'
-                              : bill.lines.length == 1
-                                  ? '1 item'
-                                  : '${bill.lines.length} items',
-                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            formatPaise(totals.grandTotal, symbol: true),
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ),
-                      ],
+      ],
+    );
+  }
+}
+
+/// The item count and grand total, with the bill's main button. It is the
+/// page's bottom bar, so messages such as "Removed BODR5 … UNDO" or the
+/// backup reminder show above it and never cover the button.
+class _BillTotalBar extends StatelessWidget {
+  const _BillTotalBar({required this.actionLabel, required this.onAction, required this.busy});
+
+  final String actionLabel;
+  final VoidCallback onAction;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final bill = context.watch<BillEditorController>().bill;
+    final theme = Theme.of(context);
+    final totals = bill.totals;
+    return Material(
+      color: theme.colorScheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      bill.lines.isEmpty
+                          ? 'No items'
+                          : bill.lines.length == 1
+                              ? '1 item'
+                              : '${bill.lines.length} items',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    onPressed: widget.busy ? null : widget.onAction,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formatPaise(totals.grandTotal, symbol: true),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
-                    child: widget.busy
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                        : Text(widget.actionLabel),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              FilledButton(
+                onPressed: busy ? null : onAction,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                ),
+                child: busy
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : Text(actionLabel),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

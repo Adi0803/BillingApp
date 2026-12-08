@@ -8,6 +8,7 @@ import 'package:billing_app/data/models.dart';
 import 'package:billing_app/data/settings_repo.dart';
 import 'package:billing_app/logic/bill_editor_controller.dart';
 import 'package:billing_app/ui/billing/bill_preview_screen.dart';
+import 'package:billing_app/ui/settings/shop_screen.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -334,5 +335,51 @@ void main() {
     expect(shownInFull(tester, find.text('Saved, ready to share')), isTrue);
     await settleTimers(tester);
     realShadows(false);
+  });
+
+  // Found on the phone in round 2.
+
+  testWidgets("a refused Save shows the field's label too, not just its message", (tester) async {
+    usePhoneScreen(tester);
+    final state = await openTestState();
+    await pumpApp(tester, state);
+    tester.state<NavigatorState>(find.byType(Navigator).first).push(
+      MaterialPageRoute<void>(builder: (_) => const ShopScreen()),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(field('IFSC'), 'SBIN123');
+    // As on the phone: scrolled down to Save, with IFSC above the screen.
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    final label = find.text('IFSC');
+    expect(inView(tester, label), isFalse);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(inView(tester, find.text('Should look like SBIN0001234 (11 characters)')), isTrue);
+    expect(inView(tester, label), isTrue, reason: 'the label sits half above the field: it is not cut off');
+    await shot(tester, 'round2_01_ifsc');
+    await settleTimers(tester);
+  });
+
+  testWidgets('the note under a saved phone number shows in full', (tester) async {
+    usePhoneScreen(tester);
+    final state = await openTestState();
+    await state.repos.customers.saveByPhone(const Customer(phone: '9876500001', name: 'Test Customer One'));
+    await pumpApp(tester, state);
+    await tester.tap(find.text('Add customer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Phone number *'), '9876500001');
+    await tester.pumpAndSettle();
+    final note = find.text('Saved customer: details filled in, you can still change them');
+    expect(note, findsOneWidget);
+    expect(shownInFull(tester, note), isTrue);
+    await shot(tester, 'round2_02_saved_customer');
+
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(shownInFull(tester, note), isTrue, reason: 'with large text too');
+    await settleTimers(tester);
   });
 }
